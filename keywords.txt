@@ -1,0 +1,22 @@
+#######################################
+# Syntax Coloring Map for stm32f723-psram
+#######################################
+
+#######################################
+# Class (KEYWORD1)
+#######################################
+
+PsramHeap	KEYWORD1
+PsramAllocator	KEYWORD1
+
+#######################################
+# Methods and Functions (KEYWORD2)
+#######################################
+
+begin	KEYWORD2
+allocate	KEYWORD2
+deallocate	KEYWORD2
+reallocate	KEYWORD2
+freeBytes	KEYWORD2
+capacityBytes	KEYWORD2
+is_psram	KEYWORD2
