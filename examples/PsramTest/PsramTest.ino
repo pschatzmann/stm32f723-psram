@@ -1,7 +1,7 @@
 //
 // PSRAM heap test for the STM32F723E-Discovery board.
 //
-// Allocates almost the entire 512KB chip as one block via PsramHeap,
+// Allocates almost the entire 512KB chip as one block via PSRAMHeap,
 // fills it with a test pattern and reads it back to verify. Because PSRAM
 // is left cacheable (see STM32F723PSRAM.h for why), the D-Cache is
 // explicitly cleaned + invalidated for the tested range between the write
@@ -16,16 +16,16 @@ void setup() {
   while (!Serial) delay(10);
   Serial.println("STM32F723 Discovery - PSRAM heap test");
 
-  if (!PsramHeap::begin()) {
+  if (!PSRAMHeap::begin()) {
     Serial.println("PSRAM/FMC init failed!");
     while (true) delay(1000);
   }
   Serial.print("PSRAM capacity: ");
-  Serial.print(PsramHeap::capacityBytes());
+  Serial.print(PSRAMHeap::capacityBytes());
   Serial.println(" bytes");
 
-  size_t testSize = PsramHeap::freeBytes();
-  uint16_t *buf = (uint16_t *)PsramHeap::allocate(testSize);
+  size_t testSize = PSRAMHeap::freeBytes();
+  uint16_t *buf = (uint16_t *)PSRAMHeap::allocate(testSize);
   if (buf == nullptr) {
     Serial.println("allocate() failed!");
     while (true) delay(1000);
@@ -57,9 +57,9 @@ void setup() {
   Serial.println(" ms");
   Serial.println(errors == 0 ? "PSRAM test PASSED" : "PSRAM test FAILED");
 
-  PsramHeap::deallocate(buf);
+  PSRAMHeap::deallocate(buf);
   Serial.print("PSRAM free after deallocate(): ");
-  Serial.print(PsramHeap::freeBytes());
+  Serial.print(PSRAMHeap::freeBytes());
   Serial.println(" bytes");
 }
 

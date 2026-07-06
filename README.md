@@ -19,7 +19,7 @@ second, disjoint memory bank like this board's PSRAM at `0x60000000` - overridin
 into" PSRAM once internal RAM is full is the kind of thing that looks like it works and then
 breaks in some corner case, since the allocator assumes a single contiguous region.
 
-Instead, `PsramHeap` below manages the PSRAM chip as its own, separate pool - the same pattern
+Instead, `PSRAMHeap` below manages the PSRAM chip as its own, separate pool - the same pattern
 ESP32's Arduino core uses for its external PSRAM via `ps_malloc()` (a distinct call from the
 regular `malloc()`, not a redirected one).
 
@@ -38,15 +38,15 @@ the MPU at all.
 ```cpp
 #include <STM32F723PSRAM.h>
 
-PsramHeap::begin();                 // brings up the FMC bus + allocator, returns bool
-PsramHeap::capacityBytes();         // 512 * 1024
-PsramHeap::freeBytes();             // bytes currently free
+PSRAMHeap::begin();                 // brings up the FMC bus + allocator, returns bool
+PSRAMHeap::capacityBytes();         // 512 * 1024
+PSRAMHeap::freeBytes();             // bytes currently free
 
-void *p = PsramHeap::allocate(1000);
-p = PsramHeap::reallocate(p, 5000); // grow/shrink, like realloc()
-PsramHeap::deallocate(p);           // same as reallocate(p, 0)
+void *p = PSRAMHeap::allocate(1000);
+p = PSRAMHeap::reallocate(p, 5000); // grow/shrink, like realloc()
+PSRAMHeap::deallocate(p);           // same as reallocate(p, 0)
 
-PsramHeap::is_psram(p);             // true if p points into the PSRAM window
+PSRAMHeap::is_psram(p);             // true if p points into the PSRAM window
 ```
 
 `reallocate()` follows the standard `realloc()` contract: `ptr == nullptr` behaves like
@@ -59,25 +59,25 @@ block untouched and returns `nullptr`.
 #include <STM32F723PSRAM.h>
 #include <vector>
 
-PsramHeap::begin();
+PSRAMHeap::begin();
 
-std::vector<uint8_t, PsramAllocator<uint8_t>> buffer;
+std::vector<uint8_t, PSRAMAllocator<uint8_t>> buffer;
 buffer.resize(200000);   // storage lives in PSRAM, not internal SRAM
 buffer[0] = 42;
 ```
 
-`PsramAllocator<T>` is a minimal C++ `Allocator` (just `value_type`, `allocate`, `deallocate`)
-wrapping `PsramHeap` - that's the whole interface the STL needs, so it drops straight into
+`PSRAMAllocator<T>` is a minimal C++ `Allocator` (just `value_type`, `allocate`, `deallocate`)
+wrapping `PSRAMHeap` - that's the whole interface the STL needs, so it drops straight into
 `std::vector`, `std::basic_string`, or any other container that accepts a custom allocator.
 
 ## Notes / limitations
 
-- `PsramHeap` is a first-fit, address-ordered free-list allocator. `deallocate()` coalesces a
+- `PSRAMHeap` is a first-fit, address-ordered free-list allocator. `deallocate()` coalesces a
   freed block with the *next* block by address if that one is also free, but not with the
   *previous* one (would need a doubly-linked list) - fine for typical use, but a long-lived
   application that frees and reallocates a lot may see more fragmentation than a general-purpose
   allocator would.
-- Not thread-safe / not ISR-safe - don't call into `PsramHeap` from an interrupt handler while
+- Not thread-safe / not ISR-safe - don't call into `PSRAMHeap` from an interrupt handler while
   the main thread might also be allocating.
 - If you ever DMA into or out of a PSRAM-backed buffer, remember it's cacheable: clean the cache
   before a DMA read of CPU-written data, and invalidate it before the CPU reads DMA-written data
@@ -89,5 +89,5 @@ wrapping `PsramHeap` - that's the whole interface the STL needs, so it drops str
 - `PsramTest` - low-level heap test: allocates almost the whole chip as one block, fills it with
   a pattern and verifies it, with explicit cache maintenance so the test can't accidentally pass
   by just reading back the CPU's own cached copy.
-- `PsramSTL` - `std::vector` backed by PSRAM via `PsramAllocator<T>`, plus direct use of
-  `PsramHeap::reallocate()` and `PsramHeap::is_psram()`.
+- `PsramSTL` - `std::vector` backed by PSRAM via `PSRAMAllocator<T>`, plus direct use of
+  `PSRAMHeap::reallocate()` and `PSRAMHeap::is_psram()`.

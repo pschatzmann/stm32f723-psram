@@ -17,9 +17,9 @@ extern "C" {
  * see the STM32CubeF7 BSP's stm32f723e_discovery_psram.c, which this
  * bring-up is ported from).
  *
- * PsramHeap::begin() brings up the FMC bus itself, so it's the only call
+ * PSRAMHeap::begin() brings up the FMC bus itself, so it's the only call
  * needed before using allocate()/deallocate()/reallocate() - or
- * PsramAllocator<T> below with any STL container.
+ * PSRAMAllocator<T> below with any STL container.
  *
  * Kept completely separate from the toolchain's real malloc()/free():
  * those grow the heap via _sbrk() (see SrcWrapper/src/syscalls.c in the
@@ -37,7 +37,7 @@ extern "C" {
  * @author Phil Schatzmann
  * @copyright GPLv3
  */
-class PsramHeap {
+class PSRAMHeap {
   static constexpr uint32_t PSRAM_BASE = 0x60000000UL;
   static constexpr uint32_t PSRAM_SIZE_BYTES = 512UL * 1024UL;
 
@@ -226,35 +226,35 @@ class PsramHeap {
   }
 };
 
-/// Minimal C++ Allocator over PsramHeap - usable with any STL container,
-/// e.g. std::vector<uint8_t, PsramAllocator<uint8_t>>. Requires
-/// PsramHeap::begin() to have been called first.
+/// Minimal C++ Allocator over PSRAMHeap - usable with any STL container,
+/// e.g. std::vector<uint8_t, PSRAMAllocator<uint8_t>>. Requires
+/// PSRAMHeap::begin() to have been called first.
 template <typename T>
-struct PsramAllocator {
+struct PSRAMAllocator {
   using value_type = T;
 
-  PsramAllocator() noexcept = default;
+  PSRAMAllocator() noexcept = default;
   template <typename U>
-  PsramAllocator(const PsramAllocator<U> &) noexcept {}
+  PSRAMAllocator(const PSRAMAllocator<U> &) noexcept {}
 
   T *allocate(std::size_t n) {
-    T *p = (T *)PsramHeap::allocate(n * sizeof(T));
+    T *p = (T *)PSRAMHeap::allocate(n * sizeof(T));
     if (p == nullptr) {
-      Serial.println("PsramAllocator: out of PSRAM!");
+      Serial.println("PSRAMAllocator: out of PSRAM!");
       while (true) delay(1000);
     }
     return p;
   }
 
-  void deallocate(T *p, std::size_t) noexcept { PsramHeap::deallocate(p); }
+  void deallocate(T *p, std::size_t) noexcept { PSRAMHeap::deallocate(p); }
 };
 
 template <typename T, typename U>
-bool operator==(const PsramAllocator<T> &, const PsramAllocator<U> &) {
+bool operator==(const PSRAMAllocator<T> &, const PSRAMAllocator<U> &) {
   return true;
 }
 template <typename T, typename U>
-bool operator!=(const PsramAllocator<T> &, const PsramAllocator<U> &) {
+bool operator!=(const PSRAMAllocator<T> &, const PSRAMAllocator<U> &) {
   return false;
 }
 
