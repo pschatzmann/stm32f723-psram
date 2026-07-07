@@ -82,6 +82,30 @@ buffer[0] = 42;
 wrapping `PSRAMHeap` - that's the whole interface the STL needs, so it drops straight into
 `std::vector`, `std::basic_string`, or any other container that accepts a custom allocator.
 
+### ESP32-compatible API
+
+For code that's shared with ESP32 (where `ps_malloc()`/`ps_calloc()`/`ps_realloc()` are the
+standard way to allocate from PSRAM), the same names are available here as global, C-callable
+functions:
+
+```cpp
+#include <stm-disco-psram.h>
+
+PSRAMHeap::begin();
+
+void *p = ps_malloc(1000);
+p = ps_calloc(10, 100);     // zero-initialized
+p = ps_realloc(p, 5000);
+ps_free(p);
+```
+
+These are thin wrappers over `PSRAMHeap::allocate()`/`reallocate()`/`deallocate()`. Note the one
+difference from ESP32: freeing uses `ps_free()`, not plain `free()`. On ESP32, the IDF heap
+allocator is unified across internal and external RAM, so plain `free()` already knows about
+PSRAM pointers. Here, PSRAM is a separate pool from the toolchain's real heap (see above), so
+`free()` itself is left alone - `ps_free()` is the PSRAM-aware equivalent, and (like
+`PSRAMHeap::deallocate()`, which it calls) it's still safe to hand it a pointer from either heap.
+
 ## Notes / limitations
 
 - `PSRAMHeap` is a first-fit, address-ordered free-list allocator. `deallocate()` coalesces a

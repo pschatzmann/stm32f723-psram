@@ -4,6 +4,7 @@
 
 #include <Arduino.h>
 
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 
@@ -280,6 +281,42 @@ class PSRAMHeap {
   }
 };
 
+/// ESP32-style convenience wrappers over PSRAMHeap, for code that targets
+/// both ESP32 (ps_malloc()/ps_calloc()/ps_realloc()/free()) and this board.
+/// Unlike ESP32 - where the IDF heap allocator is unified across internal
+/// and external RAM, so plain free() already knows about PSRAM pointers -
+/// PSRAM here is a separate pool from the toolchain's real heap, so freeing
+/// uses ps_free() instead of free(); PSRAMHeap::deallocate() (used by
+/// ps_free()) still forwards non-PSRAM pointers to the real free() so it's
+/// safe to call on either kind of pointer. Requires PSRAMHeap::begin() to
+/// have been called first.
+
+extern "C" {
+
+/// Allocates `size` bytes from PSRAM. Returns nullptr on failure.
+inline void* ps_malloc(size_t size) { return PSRAMHeap::allocate(size); }
+
+/// Allocates zero-initialized memory for `n` elements of `size` bytes each
+/// from PSRAM. Returns nullptr on failure or on `n * size` overflow.
+inline void* ps_calloc(size_t n, size_t size) {
+  if (n != 0 && size > SIZE_MAX / n) return nullptr;  // overflow guard
+  size_t total = n * size;
+  void* p = PSRAMHeap::allocate(total);
+  if (p != nullptr) memset(p, 0, total);
+  return p;
+}
+
+/// Resizes a PSRAM allocation, same contract as PSRAMHeap::reallocate().
+inline void* ps_realloc(void* ptr, size_t size) {
+  return PSRAMHeap::reallocate(ptr, size);
+}
+
+/// Frees memory allocated by ps_malloc()/ps_calloc()/ps_realloc() (or any
+/// pointer accepted by PSRAMHeap::deallocate()).
+inline void ps_free(void* ptr) { PSRAMHeap::deallocate(ptr); }
+
+}  // extern "C"
+
 /// Minimal C++ Allocator over PSRAMHeap - usable with any STL container,
 /// e.g. std::vector<uint8_t, PSRAMAllocator<uint8_t>>. Requires
 /// PSRAMHeap::begin() to have been called first.
@@ -318,5 +355,8 @@ template <typename T, typename U>
 bool operator!=(const PSRAMAllocator<T>&, const PSRAMAllocator<U>&) {
   return false;
 }
+
+
+
 
 #endif  // ARDUINO_ARCH_STM32
