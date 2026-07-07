@@ -3,13 +3,13 @@
 //
 // Allocates almost the entire 512KB chip as one block via PSRAMHeap,
 // fills it with a test pattern and reads it back to verify. Because PSRAM
-// is left cacheable (see STM32F723PSRAM.h for why), the D-Cache is
+// is left cacheable (see stm-disco-psram.h for why), the D-Cache is
 // explicitly cleaned + invalidated for the tested range between the write
 // and read passes - otherwise the read could "pass" by just hitting the
 // CPU's own cached copy without ever really talking to the external chip.
 //
 
-#include <STM32F723PSRAM.h>
+#include <stm-disco-psram.h>
 
 void setup() {
   Serial.begin(115200);

@@ -13,7 +13,7 @@
 // container.
 //
 
-#include <STM32F723PSRAM.h>
+#include <stm-disco-psram.h>
 #include <vector>
 
 void setup() {

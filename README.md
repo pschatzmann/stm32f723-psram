@@ -1,14 +1,31 @@
-# stm32f723-psram
+# stm-disco-psram
 
 [![Arduino Library](https://img.shields.io/badge/Arduino-library-00979D.svg?logo=arduino)](https://www.arduino.cc/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-External PSRAM support for the **STM32F723E-Discovery** board.
+External PSRAM support for ST Discovery kits wired with an async PSRAM chip on the FMC parallel bus. Currently supported:
 
-The board has a 512KB external PSRAM chip (IS61WV51216BLL-10MLI), wired on the FMC parallel
-bus - Bank1/NE1 at `0x60000000` - sharing the same data/address bus as the on-board LCD (which
-sits on Bank2/NE2 at `0x64000000` instead). This library brings that chip up and provides a
-small heap allocator on top of it, plus a C++ `Allocator` so it can be used with STL containers.
+- **STM32F723E-Discovery**
+
+This board has a 512KB external PSRAM chip (IS61WV51216BLL-10MLI), wired on the FMC parallel bus -
+Bank1/NE1 at `0x60000000` - sharing the same data/address bus as the on-board LCD (which sits on
+Bank2/NE2 at `0x64000000` instead). This library brings that chip up and provides a small heap
+allocator on top of it, plus a C++ `Allocator` so it can be used with STL containers.
+
+### Board detection
+
+When the board could be detected, the base address and capacity is defined automatically. I you have a custom board you can set the values yourself:
+
+```cpp
+// unrecognized board: set base/size explicitly instead
+PSRAMHeap::setBaseAddress(0x60000000UL);
+PSRAMHeap::setCapacityBytes(512UL * 1024UL);
+PSRAMHeap::begin();  // returns false if base/size are still 0
+```
+
+**Not supported:** SDRAM boards (F429I/F469I/F746G/F769I/H747I-Discovery) and OctoSPI/HexaSPI
+PSRAM boards (L4P5G-DK, H7S7L8-DK, STM32L4R9-Discovery) use a different peripheral/bus, not just
+different pins - out of scope for this library.
 
 ## Why a separate allocator instead of just `malloc()`/`free()`?
 
@@ -19,24 +36,14 @@ second, disjoint memory bank like this board's PSRAM at `0x60000000` - overridin
 into" PSRAM once internal RAM is full is the kind of thing that looks like it works and then
 breaks in some corner case, since the allocator assumes a single contiguous region.
 
-Instead, `PSRAMHeap` below manages the PSRAM chip as its own, separate pool - the same pattern
-ESP32's Arduino core uses for its external PSRAM via `ps_malloc()` (a distinct call from the
-regular `malloc()`, not a redirected one).
+Instead, `PSRAMHeap` below manages the PSRAM chip as its own, separate pool with its own
+`allocate()`/`deallocate()` calls, distinct from the regular `malloc()`/`free()`.
 
-## Why PSRAM doesn't need the MPU fix the LCD needs
-
-If you've looked at the `screen` example in `arduino-audio-tools`'s
-`examples/examples-custom-boards/stm32f723-discovery/`, you'll know the on-board LCD needs an
-MPU region marking its FMC window non-cacheable, or writes get silently absorbed by the
-Cortex-M7's D-Cache instead of reaching the panel. PSRAM is the opposite case: it's plain bulk
-memory, not a command/status register interface, so you *want* it cacheable for speed - it just
-uses the Cortex-M7's default cacheable "Normal RAM" attributes, and this library doesn't touch
-the MPU at all.
 
 ## API
 
 ```cpp
-#include <STM32F723PSRAM.h>
+#include <stm-disco-psram.h>
 
 PSRAMHeap::begin();                 // brings up the FMC bus + allocator, returns bool
 PSRAMHeap::capacityBytes();         // 512 * 1024
@@ -53,10 +60,15 @@ PSRAMHeap::is_psram(p);             // true if p points into the PSRAM window
 `allocate()`, `size == 0` behaves like `deallocate()`, and a failed grow leaves the original
 block untouched and returns `nullptr`.
 
+`deallocate()` also accepts pointers that didn't come from `PSRAMHeap` at all: anything outside
+the PSRAM window is forwarded to the standard `free()` instead, so it can be used as a single
+"free either kind of pointer" call without the caller tracking which heap a given pointer came
+from.
+
 ### With STL containers
 
 ```cpp
-#include <STM32F723PSRAM.h>
+#include <stm-disco-psram.h>
 #include <vector>
 
 PSRAMHeap::begin();
@@ -81,13 +93,13 @@ wrapping `PSRAMHeap` - that's the whole interface the STL needs, so it drops str
   the main thread might also be allocating.
 - If you ever DMA into or out of a PSRAM-backed buffer, remember it's cacheable: clean the cache
   before a DMA read of CPU-written data, and invalidate it before the CPU reads DMA-written data
-  (see `SCB_CleanDCache_by_Addr()`/`SCB_InvalidateDCache_by_Addr()`, as used in the `PsramTest`
+  (see `SCB_CleanDCache_by_Addr()`/`SCB_InvalidateDCache_by_Addr()`, as used in the `PSRAMTest`
   example).
 
 ## Examples
 
-- `PsramTest` - low-level heap test: allocates almost the whole chip as one block, fills it with
+- `PSRAMTest` - low-level heap test: allocates almost the whole chip as one block, fills it with
   a pattern and verifies it, with explicit cache maintenance so the test can't accidentally pass
   by just reading back the CPU's own cached copy.
-- `PsramSTL` - `std::vector` backed by PSRAM via `PSRAMAllocator<T>`, plus direct use of
+- `PSRAM-STL` - `std::vector` backed by PSRAM via `PSRAMAllocator<T>`, plus direct use of
   `PSRAMHeap::reallocate()` and `PSRAMHeap::is_psram()`.
